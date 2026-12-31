@@ -1,0 +1,21 @@
+{
+  "live_tv": [
+    {
+      "title": "کەناڵی ١",
+      "url": "https://example.com/live1.m3u8"
+    }
+  ],
+  "dubbed_movies": [
+    {
+      "title": "فیلمی دۆبلاژ ١",
+      "url": "https://example.com/dub1.mp4"
+    }
+  ],
+  "subbed_movies": [
+    {
+      "title": "فیلمی ژێرنووس ١",
+      "url": "https://example.com/sub1.mp4",
+      "subtitle": "https://example.com/sub1.vtt"
+    }
+  ]
+}
