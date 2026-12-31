@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TCL TV</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #0d1017;
+      color: #f4f6fb;
+      font-family: "Noto Sans Arabic", sans-serif;
+      padding: 24px;
+    }
+    h1 { margin: 0 0 16px; font-size: 28px; }
+    .tabs { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .focusable {
+      background: #1a2030;
+      color: #fff;
+      border: 3px solid transparent;
+      border-radius: 12px;
+      padding: 14px 20px;
+      font-size: 18px;
+      cursor: pointer;
+      outline: none;
+    }
+    .focusable.active { background: #2563eb; }
+    .focusable:focus {
+      border-color: #38bdf8;
+      transform: scale(1.03);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .player-box {
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid #263046;
+    }
+    video { width: 100%; max-height: 62vh; display: block; }
+    video::cue {
+      font-family: "Noto Sans Arabic", sans-serif;
+      font-size: 1.25em;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+    }
+    .status { margin-top: 10px; color: #94a3b8; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <h1>TCL TV — بەشی تایبەت</h1>
+
+  <div class="tabs" id="tabs">
+    <button class="focusable active" data-tab="live_tv">کەناڵەکان</button>
+    <button class="focusable" data-tab="dubbed_movies">فیلمی دۆبلاژ</button>
+    <button class="focusable" data-tab="subbed_movies">فیلمی ژێرنووس</button>
+  </div>
+
+  <div class="grid" id="items"></div>
+
+  <div class="player-box">
+    <video id="video" controls autoplay playsinline></video>
+  </div>
+  <div class="status" id="status">هەڵبژاردەیەک بکە بۆ لێدان.</div>
+
+  <script>
+    let catalog = { live_tv: [], dubbed_movies: [], subbed_movies: [] };
+    let currentTab = "live_tv";
+    let hls = null;
+
+    const video = document.getElementById("video");
+    const itemsEl = document.getElementById("items");
+    const statusEl = document.getElementById("status");
+
+    async function loadData() {
+      try {
+        const res = await fetch("./data.json?_=" + Date.now());
+        catalog = await res.json();
+      } catch (e) {
+        statusEl.textContent = "data.json نەخوێندرایەوە؛ دڵنیابە لە بوونی فایلەکە.";
+      }
+      renderItems();
+    }
+
+    function renderTabs() {
+      document.querySelectorAll("#tabs .focusable").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === currentTab);
+        btn.onclick = () => {
+          currentTab = btn.dataset.tab;
+          renderTabs();
+          renderItems();
+        };
+      });
+    }
+
+    function clearTracks() {
+      [...video.querySelectorAll("track")].forEach(t => t.remove());
+    }
+
+    function playItem(item) {
+      clearTracks();
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
+
+      const isHls = item.url.includes(".m3u8");
+      if (isHls && window.Hls && window.Hls.isSupported()) {
+        hls = new Hls();
+        hls.loadSource(item.url);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+      } else {
+        video.src = item.url;
+        video.play().catch(() => {});
+      }
+
+      if (item.subtitle) {
+        const track = document.createElement("track");
+        track.kind = "subtitles";
+        track.label = "کوردی";
+        track.srclang = "ckb";
+        track.src = item.subtitle;
+        track.default = true;
+        video.appendChild(track);
+      }
+
+      statusEl.textContent = "خەریکی لێدانە: " + item.title;
+    }
+
+    function renderItems() {
+      const list = catalog[currentTab] || [];
+      itemsEl.innerHTML = "";
+      if (!list.length) {
+        itemsEl.innerHTML = '<div class="status">هیچ بابەتێک لەم بەشەدا نییە.</div>';
+        return;
+      }
+      list.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "focusable";
+        btn.textContent = item.title;
+        btn.onclick = () => playItem(item);
+        if (idx === 0) btn.dataset.first = "1";
+        itemsEl.appendChild(btn);
+      });
+    }
+
+    document.addEventListener("keydown", e => {
+      const focusables = [...document.querySelectorAll(".focusable")];
+      const idx = focusables.indexOf(document.activeElement);
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        focusables[(idx + 1 + focusables.length) % focusables.length]?.focus();
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        focusables[(idx - 1 + focusables.length) % focusables.length]?.focus();
+      }
+    });
+
+    renderTabs();
+    loadData();
+  </script>
+</body>
+</html>
